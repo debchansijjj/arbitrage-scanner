@@ -8,6 +8,7 @@ the same opportunity (keyed by ``ArbitrageOpportunity.pair_key``).
 from __future__ import annotations
 
 import asyncio
+import html
 import time
 from collections import OrderedDict
 
@@ -72,7 +73,9 @@ class TelegramAlerter:
                 json={
                     "chat_id": self.settings.telegram_chat_id,
                     "text": text,
-                    "parse_mode": "Markdown",
+                    # HTML parse mode is safer than Markdown: only <, >, & need
+                    # escaping and underscores in event names don't break it.
+                    "parse_mode": "HTML",
                     "disable_web_page_preview": True,
                 },
             )
@@ -87,11 +90,19 @@ class TelegramAlerter:
 
     @staticmethod
     def _format(o: ArbitrageOpportunity) -> str:
+        # Telegram HTML parse mode requires escaping <, > and &. Everything else
+        # (including underscores, asterisks, dollar signs) is rendered as-is.
+        e = html.escape
+        question = e(o.event_question)
+        buy_ex = e(o.buy_exchange)
+        sell_ex = e(o.sell_exchange)
+        leg_a = e(o.leg_a_action().value)
+        leg_b = e(o.leg_b_action().value)
         return (
-            f"*Arbitrage* `+{o.edge_bps} bps`\n"
-            f"_{o.event_question}_\n"
-            f"BUY  *{o.buy_exchange}* {o.buy_side.value} @ {o.buy_price:.3f}\n"
-            f"SELL *{o.sell_exchange}* {o.sell_side.value} @ {o.sell_price:.3f}\n"
+            f"<b>Arbitrage</b> <code>+{o.edge_bps} bps</code>\n"
+            f"<i>{question}</i>\n"
+            f"{leg_a:<4} <b>{buy_ex}</b> {o.buy_side.value} @ {o.buy_price:.3f}\n"
+            f"{leg_b:<4} <b>{sell_ex}</b> {o.sell_side.value} @ {o.sell_price:.3f}\n"
             f"size ≤ ${o.max_volume_usd:,.0f}  |  est profit ${o.expected_profit_usd:,.2f}\n"
             f"match score {o.match_score:.2f}"
         )

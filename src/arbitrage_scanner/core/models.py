@@ -17,6 +17,27 @@ class Side(StrEnum):
     NO = "NO"
 
 
+class Action(StrEnum):
+    """Trade action for a single leg of an opportunity."""
+
+    BUY = "BUY"
+    SELL = "SELL"
+
+
+class OpportunityKind(StrEnum):
+    """Shape of an arbitrage opportunity.
+
+    DIRECT_EDGE: buy YES on one venue + buy NO on another for a guaranteed
+    $1 payout. Both legs are BUYs.
+
+    CROSS_HEDGE: buy a side cheap on one venue and sell the same side dear
+    on another. Leg A is a BUY, leg B is a SELL.
+    """
+
+    DIRECT_EDGE = "direct_edge"
+    CROSS_HEDGE = "cross_hedge"
+
+
 @dataclass(slots=True, frozen=True)
 class Quote:
     """Top-of-book quote for one side of a binary outcome."""
@@ -77,7 +98,15 @@ class MatchedEvent:
 
 @dataclass(slots=True)
 class ArbitrageOpportunity:
-    """Detected arbitrage between two markets on different exchanges."""
+    """Detected arbitrage between two markets on different exchanges.
+
+    The two legs are named ``buy_*`` / ``sell_*`` for backwards compatibility,
+    but in a DIRECT_EDGE both legs are actually BUYs (you cannot guarantee a
+    $1 payout by selling). The ``kind`` and ``sell_action`` fields make the
+    intended action explicit; UI surfaces should render the verb from
+    :meth:`leg_a_action` / :meth:`leg_b_action` rather than hard-coding
+    "Buy"/"Sell".
+    """
 
     event_question: str
     buy_exchange: str
@@ -95,6 +124,7 @@ class ArbitrageOpportunity:
     max_volume_usd: float  # how much can be deployed before order book runs out
     expected_profit_usd: float
     match_score: float
+    kind: OpportunityKind = OpportunityKind.CROSS_HEDGE
     buy_url: str = ""
     sell_url: str = ""
     detected_at: datetime = field(
@@ -106,3 +136,17 @@ class ArbitrageOpportunity:
         a = f"{self.buy_exchange}:{self.buy_market_id}"
         b = f"{self.sell_exchange}:{self.sell_market_id}"
         return "|".join(sorted([a, b]))
+
+    def leg_a_action(self) -> Action:
+        """Action for the first leg. Always BUY in both supported shapes."""
+        return Action.BUY
+
+    def leg_b_action(self) -> Action:
+        """Action for the second leg.
+
+        In a direct edge both legs are BUYs (we buy YES on one venue and buy
+        NO on the other). In a cross hedge the second leg is a SELL.
+        """
+        if self.kind is OpportunityKind.DIRECT_EDGE:
+            return Action.BUY
+        return Action.SELL

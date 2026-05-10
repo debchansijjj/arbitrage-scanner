@@ -149,12 +149,15 @@ class MainWindow(QMainWindow):
     # --------- async bridges ---------
     async def start_async(self) -> None:
         await self.scanner.start()
-        self._consumer_tasks.append(
-            asyncio.create_task(self._consume_opportunities(), name="gui-opps")
-        )
-        self._consumer_tasks.append(
-            asyncio.create_task(self._consume_status(), name="gui-status")
-        )
+        # Guard against re-entrant Start clicks: only spin up consumers when
+        # we don't already have them subscribed to the event bus.
+        if not self._consumer_tasks:
+            self._consumer_tasks.append(
+                asyncio.create_task(self._consume_opportunities(), name="gui-opps")
+            )
+            self._consumer_tasks.append(
+                asyncio.create_task(self._consume_status(), name="gui-status")
+            )
 
     async def stop_async(self) -> None:
         for t in self._consumer_tasks:
@@ -223,8 +226,10 @@ class MainWindow(QMainWindow):
         msg.setWindowTitle("Open arbitrage links?")
         msg.setText(opp.event_question)
         msg.setInformativeText(
-            f"BUY  {opp.buy_exchange} {opp.buy_side.value} @ {opp.buy_price:.3f}\n"
-            f"SELL {opp.sell_exchange} {opp.sell_side.value} @ {opp.sell_price:.3f}\n"
+            f"{opp.leg_a_action().value:<4} {opp.buy_exchange} "
+            f"{opp.buy_side.value} @ {opp.buy_price:.3f}\n"
+            f"{opp.leg_b_action().value:<4} {opp.sell_exchange} "
+            f"{opp.sell_side.value} @ {opp.sell_price:.3f}\n"
             f"Edge: {opp.edge_bps} bps | Max ${opp.max_volume_usd:,.0f}"
         )
         open_btn = msg.addButton("Open both", QMessageBox.ButtonRole.AcceptRole)

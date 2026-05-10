@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from arbitrage_scanner.config import Settings
 from arbitrage_scanner.core.arbitrage import ArbitrageEngine
-from arbitrage_scanner.core.models import MarketSnapshot, MatchedEvent, Quote, Side
+from arbitrage_scanner.core.models import (
+    Action,
+    MarketSnapshot,
+    MatchedEvent,
+    OpportunityKind,
+    Quote,
+    Side,
+)
 
 
 def _snap(exchange: str, question: str, yes_bid: float, yes_ask: float, size: float = 5000.0) -> MarketSnapshot:
@@ -70,3 +77,40 @@ def test_liquidity_check_filters_thin_books() -> None:
     engine = ArbitrageEngine(_settings(min_edge_bps=10, min_liq=1_000.0))
     cluster = MatchedEvent("Q", [a, b], score=0.99)
     assert engine.detect([cluster]) == []
+
+
+def test_direct_edge_labels_both_legs_as_buy() -> None:
+    """A direct YES+NO arbitrage must report both legs as BUY actions.
+
+    Both legs are BUYs: the user buys YES at price p on venue A and buys NO at
+    price q on venue B so that p + q + fees < 1 and the $1 payout is locked
+    in. Calling the NO leg "SELL" would invert the intended trade.
+    """
+    a = _snap("polymarket", "Will X happen?", yes_bid=0.45, yes_ask=0.46)
+    b = _snap("manifold", "Will X happen?", yes_bid=0.40, yes_ask=0.41)
+    engine = ArbitrageEngine(_settings(min_edge_bps=100))
+    cluster = MatchedEvent("Will X happen?", [a, b], score=0.95)
+    opps = engine.detect([cluster])
+    direct = [o for o in opps if o.kind is OpportunityKind.DIRECT_EDGE]
+    assert direct, "expected at least one direct-edge opportunity"
+    top = direct[0]
+    assert top.buy_side is Side.YES
+    assert top.sell_side is Side.NO
+    assert top.leg_a_action() is Action.BUY
+    assert top.leg_b_action() is Action.BUY
+
+
+def test_cross_hedge_labels_legs_as_buy_then_sell() -> None:
+    """A cross-exchange hedge keeps the BUY/SELL semantics intact."""
+    a = _snap("polymarket", "Will X happen?", yes_bid=0.45, yes_ask=0.46)
+    b = _snap("manifold", "Will X happen?", yes_bid=0.55, yes_ask=0.56)
+    engine = ArbitrageEngine(_settings(min_edge_bps=100))
+    cluster = MatchedEvent("Will X happen?", [a, b], score=0.95)
+    opps = engine.detect([cluster])
+    cross = [o for o in opps if o.kind is OpportunityKind.CROSS_HEDGE]
+    assert cross, "expected at least one cross-hedge opportunity"
+    top = cross[0]
+    assert top.buy_side is Side.YES
+    assert top.sell_side is Side.YES
+    assert top.leg_a_action() is Action.BUY
+    assert top.leg_b_action() is Action.SELL

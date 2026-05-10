@@ -18,8 +18,20 @@ from ..core.models import ArbitrageOpportunity
 COLUMNS = [
     ("Time", lambda o: o.detected_at.strftime("%H:%M:%S")),
     ("Event", lambda o: o.event_question),
-    ("Buy", lambda o: f"{o.buy_exchange.upper()} {o.buy_side.value} @ {o.buy_price:.3f}"),
-    ("Sell", lambda o: f"{o.sell_exchange.upper()} {o.sell_side.value} @ {o.sell_price:.3f}"),
+    (
+        "Leg A",
+        lambda o: (
+            f"{o.leg_a_action().value} {o.buy_exchange.upper()} "
+            f"{o.buy_side.value} @ {o.buy_price:.3f}"
+        ),
+    ),
+    (
+        "Leg B",
+        lambda o: (
+            f"{o.leg_b_action().value} {o.sell_exchange.upper()} "
+            f"{o.sell_side.value} @ {o.sell_price:.3f}"
+        ),
+    ),
     ("Edge bps", lambda o: f"{o.edge_bps}"),
     ("Max $", lambda o: f"{o.max_volume_usd:,.0f}"),
     ("Profit $", lambda o: f"{o.expected_profit_usd:,.2f}"),

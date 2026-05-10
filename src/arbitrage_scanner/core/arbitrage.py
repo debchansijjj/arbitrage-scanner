@@ -17,7 +17,13 @@ from __future__ import annotations
 from loguru import logger
 
 from ..config import Settings
-from .models import ArbitrageOpportunity, MarketSnapshot, MatchedEvent, Side
+from .models import (
+    ArbitrageOpportunity,
+    MarketSnapshot,
+    MatchedEvent,
+    OpportunityKind,
+    Side,
+)
 
 
 def _exchange_fee_bps(exchange: str, default_bps: int) -> int:
@@ -129,6 +135,7 @@ class ArbitrageEngine:
                 max_volume_usd=max_size,
                 expected_profit_usd=edge * max_size,
                 match_score=match_score,
+                kind=OpportunityKind.DIRECT_EDGE,
                 buy_url=buy_yes.url,
                 sell_url=buy_no.url,
             )
@@ -178,6 +185,7 @@ class ArbitrageEngine:
                 max_volume_usd=max_size,
                 expected_profit_usd=edge * max_size,
                 match_score=match_score,
+                kind=OpportunityKind.CROSS_HEDGE,
                 buy_url=buy.url,
                 sell_url=sell.url,
             )
