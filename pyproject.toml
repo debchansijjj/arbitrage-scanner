@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arbitrage-scanner"
+version = "0.1.0"
+description = "Cross-exchange arbitrage scanner for prediction markets (Polymarket, Kalshi, Manifold)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Arbitrage Scanner" }]
+dependencies = [
+    "PySide6>=6.6",
+    "qasync>=0.27",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "websockets>=12.0",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "SQLAlchemy[asyncio]>=2.0",
+    "aiosqlite>=0.19",
+    "rapidfuzz>=3.6",
+    "numpy>=1.26",
+    "python-dotenv>=1.0",
+    "loguru>=0.7",
+    "tenacity>=8.2",
+    "orjson>=3.9",
+    "rich>=13.7",
+    "cryptography>=42.0",
+]
+
+[project.optional-dependencies]
+# Heavy semantic-matching deps (PyTorch + sentence-transformers).
+# Optional because `sentence-transformers` pulls a large torch wheel
+# (~200 MB on Windows). The matcher gracefully falls back to fuzzy-only.
+ml = [
+    "sentence-transformers>=2.5",
+]
+# Optional Postgres support (asyncpg ships wheels for Linux/macOS/Windows).
+postgres = [
+    "asyncpg>=0.29",
+]
+dev = [
+    "ruff>=0.4",
+    "mypy>=1.9",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+all = [
+    "arbitrage-scanner[ml,postgres,dev]",
+]
+
+[project.scripts]
+arb-scanner = "arbitrage_scanner.main:main"
+arb-headless = "arbitrage_scanner.main:headless_main"
+arb-backend = "arbitrage_scanner.backend.app:run"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["arbitrage_scanner*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "C4", "RUF"]
+ignore = ["E501", "B008", "N812"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/arbitrage_scanner/gui/*" = ["N802", "N803"]
+
+[tool.mypy]
+python_version = "3.11"
+strict_optional = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
